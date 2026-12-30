@@ -54,7 +54,7 @@ function main(toolchain)
     local given = config.get("xc") or os.getenv("XLC")
     local xlc, std, source
     if given and #given > 0 then
-        xlc = _find_xlc(given)
+        xlc = _find_xlc((given:gsub("^xlc@", "")))
         source = "given"
         if not xlc then
             wprint("xlc(%s) not found or is not the xlang compiler!", given)

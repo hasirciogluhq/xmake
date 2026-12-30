@@ -79,7 +79,7 @@ end
 -- add the c header of the exported functions
 function _add_header(target, conf)
     local header = target:values("xlang.header")
-    if header == false or conf.driver or conf.bare or conf.wasm or target:values("xlang.test") then
+    if header == false or conf.driver or conf.bare or conf.wasm then
         return
     end
     if header == nil then

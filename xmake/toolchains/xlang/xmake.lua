@@ -27,7 +27,7 @@ toolchain("xlang")
     on_load(function (toolchain)
         import("core.tools.xlc.target_triple")
 
-        local xlc = toolchain:config("xlc") or "xlc"
+        local xlc = "xlc@" .. (toolchain:config("xlc") or "xlc")
         for _, toolkind in ipairs({"xc", "xcld", "xcsh", "xcar"}) do
             toolchain:set("toolset", toolkind, xlc)
         end

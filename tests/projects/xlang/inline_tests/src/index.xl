@@ -1,0 +1,30 @@
+from "std/testing" import assert
+
+declare fn shapes_scale(value: i32) -> i32
+
+export(c) fn shapes_factor() -> i32 {
+    return 2
+}
+
+export fn area(side: i32) -> i32 {
+    return side * side
+}
+
+@test
+fn areaOfASquare() {
+    assert!(area(4) == 16)
+}
+
+@test
+fn scaledByTheCCode() {
+    assert!(shapes_scale(3) == 6)
+}
+
+@proof
+fn middleIsBetween() {
+    local a = __builtin_any<u32>()
+    local b = __builtin_any<u32>()
+    assume(a <= b)
+    local middle = a + (b - a) / 2
+    assert!(a <= middle && middle <= b)
+}

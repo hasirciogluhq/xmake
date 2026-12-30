@@ -200,6 +200,29 @@ function load(target)
     return conf
 end
 
+-- make a test program of the copy of a target
+--
+-- @param target    the copy
+-- @param origin    the target
+-- @param opt       {rootfile = "test/net.test.xl", inline = true}, a program root of its own, and whether it runs the `@test` functions
+--
+function init_test(target, origin, opt)
+    opt = opt or {inline = true}
+    local conf = origin:data("xlang.conf")
+    target:data_set("xlang.conf", nil)
+    target:set("kind", "binary")
+    target:set("basename", target:name())
+    target:add("files") -- the copy has its own object files
+    if opt.inline then
+        target:values_set("xlang.test", true)
+    end
+    if opt.rootfile then
+        target:values_set("xlang.root", path.absolute(opt.rootfile, os.projectdir()))
+    end
+    -- the c code includes the header by the name of the target
+    target:values_set("xlang.header", conf and conf.headerfile and path.filename(conf.headerfile) or false)
+end
+
 -- get the name that other xlang targets import this library with
 function modulename(target)
     return target:values("xlang.modulename") or target:name()
@@ -505,7 +528,7 @@ end
 
 -- get the command that makes the given output of the target
 --
--- @param opt   {kind = "header", outputfile = "...", args = {}, nolink = true}
+-- @param opt   {kind = "header", outputfile = "...", args = {}, nolink = true, verify = true}
 -- @return      {program, argv, envs, outputfile, inputs, digest = function () end}
 --
 function command(target, opt)
@@ -514,11 +537,14 @@ function command(target, opt)
     local kind = opt.kind or conf.kind
     local outputfile = opt.outputfile or target:targetfile()
     local state = compargs(target)
-    local link = opt.nolink and {inputs = {}, args = {}, envs = {}} or linkargs(target, (table.values(state.modules)))
-    if target:values("xlang.test") and not opt.nolink then
+    local link = (opt.nolink or opt.verify) and {inputs = {}, args = {}, envs = {}} or linkargs(target, (table.values(state.modules)))
+    if target:values("xlang.test") and not opt.nolink and not opt.verify then
         table.insert(state.args, "--test")
     end
     local flags = table.join(state.args, link.args, opt.args)
+    if opt.verify then
+        return {program = conf.program, argv = table.join(conf.rootfile, flags)}
+    end
     local _, argv = xlc_tool.buildargv({program = function () return conf.program end}, table.join(conf.rootfile, link.inputs), kind, outputfile, flags)
     local rootdirs = table.join(conf.rootdir, (table.values(state.modules)))
     table.sort(rootdirs)

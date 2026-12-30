@@ -69,6 +69,17 @@ function _do_test_target(target, opt)
         return opt.passed
     end
 
+    -- the proofs of xlang code run in the compiler, there is no program
+    if opt.xlang == "proof" then
+        local proof = import("private.tools.xlang.proof", {anonymous = true})
+        local passed, output = proof(target)
+        opt.stdout = output
+        if not passed then
+            opt.errors = string.format("run %s failed, not every proof holds", opt.name)
+        end
+        return passed
+    end
+
     -- get run environments
     local envs = opt.runenvs
     if not envs then
@@ -519,26 +530,32 @@ function get_tests()
             local testinfo = {name = testname, target = target}
             if extra then
                 table.join2(testinfo, extra)
-                if extra.files then
+                if extra.files or extra.xlang == true then
                     local target_new = target:clone()
                     local scriptdir = target:scriptdir()
                     target_new:name_set(target:name() .. "_" .. name)
+                    if extra.xlang then
+                        import("private.tools.xlang.builder", {anonymous = true}).init_test(target_new, target)
+                    end
                     for _, file in ipairs(extra.files) do
                         local file = path.absolute(file, scriptdir)
                         file = path.relative(file, os.projectdir())
+                        if path.extension(file) == ".xl" then
+                            import("private.tools.xlang.builder", {anonymous = true}).init_test(target_new, target, {rootfile = file, inline = extra.xlang})
+                        end
                         target_new:add("files", file, {defines = extra.defines,
                                                        cflags = extra.cflags,
                                                        cxflags = extra.cxflags,
                                                        cxxflags = extra.cxxflags,
                                                        undefines = extra.undefines,
                                                        languages = extra.languages})
-                        project.target_add(target_new)
                     end
                     for _, file in ipairs(extra.remove_files) do
                         local file = path.absolute(file, scriptdir)
                         file = path.relative(file, os.projectdir())
                         target_new:remove("files", file)
                     end
+                    project.target_add(target_new)
                     if extra.kind then
                         target_new:set("kind", extra.kind)
                     end

@@ -62,6 +62,8 @@ function checkers()
             ["cuda.devlink"]             = {description = "Check devlink for targets.", build_failure = true},
             -- clang tidy checker
             ["clang.tidy"]               = {description = "Check project code using clang-tidy.", showstats = false},
+            -- xlang checkers
+            ["xlang.proof"]              = {description = "Prove the @proof functions and the contracts of xlang code.", showstats = false},
             -- syntax checker
             ["syntax"]                   = {description = "Check the project sourcecode syntax without linking.", showstats = false}
         }
