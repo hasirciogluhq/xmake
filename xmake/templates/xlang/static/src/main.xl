@@ -1,0 +1,8 @@
+from "std" import println
+from "foo" import add
+
+@entry
+fn main() -> i32 {
+    println("add: {}", add(1, 1))
+    return 0
+}

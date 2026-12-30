@@ -1,0 +1,7 @@
+from "std" import println
+
+@entry
+fn main() -> i32 {
+    println("hello world!")
+    return 0
+}

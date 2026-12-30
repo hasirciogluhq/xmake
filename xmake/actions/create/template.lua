@@ -148,7 +148,8 @@ function _need_replace_variables(filepath)
     if not os.isfile(filepath) then
         return false
     end
-    if path.filename(filepath):lower() == "xmake.lua" then
+    local filename = path.filename(filepath):lower()
+    if filename == "xmake.lua" or filename == "xlang.toml" then
         return true
     end
     local extension = path.extension(filepath)

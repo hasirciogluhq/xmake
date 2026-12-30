@@ -1,0 +1,5 @@
+[package]
+name = "${TARGET_NAME}"
+root = "src"
+
+[dependencies]

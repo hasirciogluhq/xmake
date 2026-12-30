@@ -90,6 +90,11 @@ function main(toolchain)
         return
     end
 
+    -- a compiler that is in an xlang home has its standard library there, e.g. `xrepo env -b xlang`
+    if not std and source ~= "home" and path.is_absolute(xlc.program) then
+        std = (home.active(path.directory(path.directory(path.directory(xlc.program)))) or {}).std
+    end
+
     -- the standard library
     local stdenv = os.getenv("XLANG_STD")
     if stdenv and #stdenv > 0 then
