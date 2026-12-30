@@ -590,12 +590,13 @@ end
 
 -- run the command if a source, a flag or an input changed since the last time
 function run_changed(target, cmd, dependfile, callback)
+    -- it has a `./` in it for a target file at the top of the build directory, and the directory cannot be created then
+    dependfile = path.normalize(dependfile)
     local dryrun = option.get("dry-run")
     depend.on_changed(function ()
         -- a failed run can leave a broken output, so the state before it does not count any more
         if not dryrun then
             os.tryrm(dependfile)
-            os.mkdir(path.directory(dependfile))
         end
         callback(cmd)
     end, {dependfile = dependfile,
