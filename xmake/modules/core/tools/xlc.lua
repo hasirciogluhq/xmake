@@ -48,9 +48,12 @@ end
 
 -- make the symbol flag
 function nf_symbol(self, level)
-    -- WebAssembly modules have no debug data
-    if _is_compiler(self) and level == "debug" and not self:is_plat("wasm") and not self:arch():startswith("wasm") then
-        return "-g"
+    if _is_compiler(self) and level == "debug" then
+        -- a WebAssembly module has no debug data, and xlc 1.0.0-rc.37 panics with `-g` for a target without an OS
+        local arch = self:arch()
+        if not self:is_plat("wasm") and not arch:startswith("wasm") and not arch:find("%-none") then
+            return "-g"
+        end
     end
 end
 

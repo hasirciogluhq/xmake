@@ -148,6 +148,10 @@ function load(target)
         end
     end
     conf.program = target:tool("xc")
+    if not conf.program and target:get("toolchains") and not toolchain_inst then
+        raise("target(%s): its toolchains have no xlang compiler, please add it: set_toolchains(\"%s\", \"xlang\")!",
+            target:name(), table.concat(table.wrap(target:get("toolchains")), "\", \""))
+    end
     if not conf.program then
         raise("target(%s): the xlang compiler was not found, please install it with `xl lc install` or use `add_requires(\"xlang\")`, `set_toolchains(\"@xlang\")`!", target:name())
     end
@@ -332,9 +336,10 @@ function _sysroot(target)
         return sysroot
     end
     if not is_host("windows") then
+        -- the libraries of `xl sysroot install`
         local homedir = home.dir()
         local dir = homedir and path.join(homedir, "sysroot", "windows")
-        if dir and os.isdir(dir) then
+        if dir and os.isdir(path.join(dir, target:data("xlang.driver") and "sdk/lib/km" or "crt/lib")) then
             return dir
         end
     end
@@ -373,7 +378,7 @@ function _check_foreign(target, targets)
 end
 
 -- get the inputs and arguments to link this target
-function linkargs(target)
+function linkargs(target, moduledirs)
     local conf = load(target)
     local kind = conf.kind
     local foreign = {envs = _runenvs(target)}
@@ -412,8 +417,18 @@ function linkargs(target)
         _check_foreign(target, table.join(target, deps))
     end
 
-    -- the files that say what a system library exports
-    table.join2(inputs, target:data("xlang.deffiles"))
+    -- the files that say what a system library exports, else the ones of the kernel package
+    if conf.driver then
+        local deffiles = target:data("xlang.deffiles")
+        if not deffiles and not conf.sysroot then
+            deffiles = {}
+            for _, dir in ipairs(moduledirs) do
+                table.join2(deffiles, os.files(path.join(dir, "*.def")), os.files(path.join(dir, "def", "*.def")))
+            end
+            table.sort(deffiles)
+        end
+        table.join2(inputs, deffiles)
+    end
 
     -- the linker flags
     local args = {}
@@ -433,7 +448,7 @@ function linkargs(target)
     if crt then
         table.insert(args, "--crt=" .. crt)
     end
-    if crt and crt ~= "none" and crt ~= "ucrt" and kind ~= "static" and conf.sysroot then
+    if conf.sysroot and (conf.driver or crt == "static" or crt == "dynamic") and kind ~= "static" then
         table.insert(args, "--sysroot=" .. conf.sysroot)
     end
     if foreign.cxx and crt == "dynamic" and target:is_plat("linux", "cross") and kind ~= "static" then
@@ -490,7 +505,7 @@ function command(target, opt)
     local kind = opt.kind or conf.kind
     local outputfile = opt.outputfile or target:targetfile()
     local state = compargs(target)
-    local link = opt.nolink and {inputs = {}, args = {}, envs = {}} or linkargs(target)
+    local link = opt.nolink and {inputs = {}, args = {}, envs = {}} or linkargs(target, table.join(table.values(state.modules), _module_dirs(state.args)))
     if target:values("xlang.test") and not opt.nolink then
         table.insert(state.args, "--test")
     end
@@ -580,6 +595,7 @@ function run_changed(target, cmd, dependfile, callback)
         -- a failed run can leave a broken output, so the state before it does not count any more
         if not dryrun then
             os.tryrm(dependfile)
+            os.mkdir(path.directory(dependfile))
         end
         callback(cmd)
     end, {dependfile = dependfile,

@@ -191,6 +191,9 @@ function _instance:toolchains(opt)
             -- get the platform toolchains
             if (not toolchain_given or not toolchain_given:is_standalone()) and self._INFO:get("toolchains") then
                 names = self._INFO:get("toolchains")
+            elseif table.contains(table.wrap(self._INFO:get("toolchains")), "xlang") and toolchain_given:name() ~= "xlang" then
+                -- a c/c++ toolchain has no xlang compiler, e.g. `xmake f --toolchain=clang` for a target with .cpp and .xl files
+                names = "xlang"
             end
         end
         if names then

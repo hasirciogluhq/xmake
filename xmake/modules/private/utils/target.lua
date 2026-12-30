@@ -152,6 +152,17 @@ function get_project_targets()
     return project.targets()
 end
 
+-- does xlang build this target without a c/c++ toolchain?
+--
+-- xlc has its own linker and builds for each of its targets on every host
+--
+function _is_xlang_toolchain(target, toolchain_inst)
+    if toolchain_inst:name() == "xlang" then
+        local sourcekinds = target:sourcekinds()
+        return #sourcekinds == 1 and sourcekinds[1] == "xc"
+    end
+end
+
 -- check target toolchains
 function check_target_toolchains()
     -- check toolchains configuration for all target in the current project
@@ -180,7 +191,7 @@ function check_target_toolchains()
             -- we only abort it when we know that toolchains of platform and target do not found
             local toolchain_found
             for _, toolchain_inst in pairs(target:toolchains()) do
-                if toolchain_inst:is_standalone() then
+                if toolchain_inst:is_standalone() or _is_xlang_toolchain(target, toolchain_inst) then
                     toolchain_found = true
                 end
             end

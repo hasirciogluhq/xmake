@@ -1,0 +1,25 @@
+// A kernel for the `virt` machine of QEMU: it prints a line on the PL011 and turns the machine off with PSCI.
+
+const UART: usize = 0x09000000
+
+@align(16) struct Stack { bytes: [u8; 16384] }
+
+global stack: Stack
+
+@entry @naked fn start() {
+    __builtin_asm("adrp x0, {0}\nadd x0, x0, :lo12:{0}\nmov x1, #16384\nadd x0, x0, x1\nmov sp, x0", in(sym) stack)
+    __builtin_asm("bl {0}\n1:\nwfi\nb 1b", in(sym) kernelMain)
+}
+
+fn print(s: str) {
+    for c in s { __builtin_atomicStore(UART as *u32, c as u32, MemoryOrder.relaxed) }
+}
+
+fn powerOff() {
+    while true { __builtin_asm("hvc #0", in("x0") 0x84000008 as u64) }
+}
+
+fn kernelMain() {
+    print("hello kernel\n")
+    powerOff()
+}

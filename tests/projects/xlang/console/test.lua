@@ -72,3 +72,25 @@ fn main() -> i32 {
     check_output("dir b")
     os.tryrm(workdir)
 end
+
+-- xlc builds for each of its targets on every host
+function test_cross_build(t)
+    if not find_tool("xlc") then
+        return t:skip("xlc not found")
+    end
+    local targets = {
+        {"linux", "x86_64"}, {"linux", "i386"}, {"linux", "arm64"}, {"linux", "armv7"},
+        {"macosx", "x86_64"}, {"macosx", "arm64"},
+        {"windows", "x64"}, {"windows", "x86"}, {"windows", "arm64"},
+        {"wasm", "wasm32"}
+    }
+    local builddir = os.tmpfile() .. ".dir"
+    for _, item in ipairs(targets) do
+        local plat, arch = item[1], item[2]
+        os.runv(os.programfile(), {"f", "-c", "-y", "-p", plat, "-a", arch, "-o", builddir})
+        os.runv(os.programfile(), {"-y"})
+        local filename = ({windows = "console.exe", wasm = "console.wasm"})[plat] or "console"
+        t:require(os.isfile(path.join(builddir, plat, arch, "release", filename)))
+    end
+    os.tryrm(builddir)
+end
