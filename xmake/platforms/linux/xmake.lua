@@ -36,7 +36,7 @@ platform("linux")
     --
     -- TODO Perhaps we should handle it better, or remove the cross toolchain.
     set_toolchains("envs", "gcc", "clang",
-        "cross", "yasm", "nasm", "fasm", "cuda", "ascendc", "go", "rust", "swift",
+        "cross", "yasm", "nasm", "fasm", "cuda", "ascendc", "go", "rust", "xlang", "swift",
         "gfortran", "zig", "fpc", "nim", "dotnet")
 
     set_menu {

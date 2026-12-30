@@ -29,7 +29,7 @@ platform("wasm")
     set_formats("binary", "$(name).html")
     set_formats("symbol", "$(name).sym")
 
-    set_toolchains("emcc")
+    set_toolchains("emcc", "xlang")
 
     set_menu {
         config =

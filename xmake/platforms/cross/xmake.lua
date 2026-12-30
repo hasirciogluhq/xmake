@@ -27,4 +27,4 @@ platform("cross")
     set_formats("shared", "lib$(name).so")
     set_formats("symbol", "$(name).sym")
 
-    set_toolchains("envs", "cross")
+    set_toolchains("envs", "cross", "xlang")
