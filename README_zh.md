@@ -216,6 +216,7 @@ $ xmake f --menu
 * Portage on Gentoo/Linux (portage::libhandy)
 * Nimble for nimlang (nimble::zip >1.3)
 * Cargo for rust (cargo::base64 0.13.0)
+* xl for xlang (xl::github.com/user/repo v1.2.0)
 * NuGet (nuget::Humanizer.Core 2.14.1)
 
 ### 包管理特性
@@ -274,6 +275,7 @@ sdcc          Small Device C Compiler
 cuda          CUDA Toolkit (nvcc, nvc, nvc++, nvfortran)
 ndk           Android NDK
 rust          Rust Programming Language Compiler
+xlang         Xlang Programming Language Compiler
 swift         Swift Programming Language Compiler
 llvm          A collection of modular and reusable compiler and toolchain technologies
 cross         Common cross compilation toolchain

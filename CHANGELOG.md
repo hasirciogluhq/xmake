@@ -2,6 +2,11 @@
 
 ## master
 
+### New features
+
+* Support the xlang language, @see docs/xlang/usage.md
+
+
 ## v3.1.3
 
 ### New features
@@ -2638,6 +2643,11 @@
 # 更新日志
 
 ## master
+
+### 新特性
+
+* 支持 xlang 语言，@see docs/xlang/usage.md
+
 
 ## v3.1.3
 
