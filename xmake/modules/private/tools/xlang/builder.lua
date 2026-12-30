@@ -127,6 +127,10 @@ function load(target)
         return conf
     end
 
+    if not is_xlang(target) then
+        raise("target(%s): it has no xlang source files!", target:name())
+    end
+
     -- check the platform
     local triple = target_triple(target:plat(), target:arch())
     if not triple then
@@ -260,6 +264,27 @@ function _add_module(state, target, name, dir, opt)
     end
 end
 
+-- add what the source of an xlang library needs, it is compiled with the flags of this target
+function _add_depflags(state, target, dep)
+    local flags = compiler.load("xc", {target = dep}):compflags({target = dep})
+    for _, root in ipairs(_module_roots(flags)) do
+        _add_module(state, target, root.name, root.dir, {})
+    end
+    local defines = {}
+    for _, flag in ipairs(state.args) do
+        local name = tostring(flag):match("^%-[DU]([^=]+)")
+        if name then
+            defines[name] = true
+        end
+    end
+    for _, flag in ipairs(flags) do
+        local name = tostring(flag):match("^%-D([^=]+)")
+        if name and not defines[name] then
+            table.insert(state.args, flag)
+        end
+    end
+end
+
 -- get the optimization level
 function _optimize_level(flags)
     local level = 0
@@ -310,6 +335,7 @@ function compargs(target)
         end
         _add_module(state, target, modulename(dep), depconf.rootdir, {own = true, edition = dep:values("xlang.edition") or (depconf.project and depconf.project.edition)})
         _add_project(state, target, depconf)
+        _add_depflags(state, target, dep)
     end
 
     -- the pass plugins, NAME=PATH
@@ -339,6 +365,10 @@ function _crt(target, conf, foreign)
         return crt
     end
     if target:is_plat("windows") then
+        -- xlc has no c runtime for a shared library of windows x86
+        if target:is_shared() and conf.triple:startswith("i686") then
+            return
+        end
         if foreign.objects or foreign.links or target:is_static() then
             local runtimes = target:get("runtimes")
             local static = false
@@ -396,17 +426,38 @@ function _runenvs(target)
     return envs
 end
 
--- stop at the settings of c and c++ that need the linker of the c++ compiler
-function _check_foreign(target, targets)
+-- get the link arguments for the policies of the c/c++ objects that the driver of the c++ compiler handles in a c++ target
+function _policy_linkargs(target, deps)
+    local targets = {target}
+    for _, dep in ipairs(deps) do
+        table.insert(targets, dep)
+    end
+    local args = {}
+    local sanitizers = {address = "asan", thread = "tsan", leak = "lsan", undefined = "ubsan", memory = false}
     for _, item in ipairs(targets) do
-        for _, name in ipairs({"build.optimization.lto", "build.sanitizer.address", "build.sanitizer.thread", "build.sanitizer.memory",
-                               "build.sanitizer.leak", "build.sanitizer.undefined"}) do
-            if item:policy(name) and #item:objectfiles() > 0 then
-                raise("target(%s): xlc cannot link the c/c++ objects of target(%s) with policy(%s), please disable it for this target!",
-                    target:name(), item:name(), name)
+        if #item:objectfiles() > 0 then
+            if item:policy("build.optimization.lto") then
+                raise("target(%s): xlc cannot link the c/c++ objects of target(%s) with policy(build.optimization.lto), please disable it for this target!",
+                    target:name(), item:name())
+            end
+            for name, lib in table.orderpairs(sanitizers) do
+                if item:policy("build.sanitizer." .. name) then
+                    -- the shared runtime of gcc, it must be the first library
+                    local program, toolname = item:tool(item:has_sourcekind("cxx") and "cxx" or "cc")
+                    local libfile
+                    if lib and target:is_plat("linux") and (toolname == "gcc" or toolname == "gxx") then
+                        libfile = os.iorunv(program, {"-print-file-name=lib" .. lib .. ".so"}):trim()
+                    end
+                    if not libfile or not os.isfile(libfile) then
+                        raise("target(%s): xlc cannot link the c/c++ objects of target(%s) with policy(build.sanitizer.%s) of this c++ compiler, please disable it for this target!",
+                            target:name(), item:name(), name)
+                    end
+                    table.join2(args, "--link-arg=-L" .. path.directory(libfile), "--link-arg=-l" .. lib)
+                end
             end
         end
     end
+    return table.unique(args)
 end
 
 -- get the inputs and arguments to link this target
@@ -445,10 +496,6 @@ function linkargs(target, moduledirs)
     if foreign.objects and conf.wasm then
         raise("target(%s): xlc links no c/c++ objects into a WebAssembly module!", target:name())
     end
-    if foreign.objects then
-        _check_foreign(target, table.join(target, deps))
-    end
-
     -- the files that say what a system library exports, else the ones of the kernel package
     if conf.driver then
         local deffiles = target:data("xlang.deffiles")
@@ -467,8 +514,9 @@ function linkargs(target, moduledirs)
     if kind ~= "static" and kind ~= "object" then
         local linkkind = target:is_shared() and "shared" or "binary"
         local linkinst = linker.load(linkkind, {"xc"}, {target = target})
-        for _, flag in ipairs(linkinst:linkflags({target = target})) do
-            if not skiplinks[flag] then
+        for _, flag in ipairs(table.join(_policy_linkargs(target, deps), linkinst:linkflags({target = target}))) do
+            -- the sanitizer policies force `-fsanitize=` for the c++ linker, _policy_linkargs() has the libraries
+            if not skiplinks[flag] and not tostring(flag):startswith("-fsanitize=") then
                 foreign.links = foreign.links or tostring(flag):find("^%-%-link%-arg=%-l") ~= nil or tostring(flag):startswith("-l")
                 table.insert(args, flag)
             end

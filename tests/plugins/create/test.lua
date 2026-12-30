@@ -12,8 +12,9 @@ function main ()
     os.exec("xmake -vD -P $(tmpdir)/test_create/test_cpp3")
     if find_tool("xlc") then
         for _, template in ipairs({"console", "static", "shared", "driver"}) do
-            os.exec("xmake create -l xlang -t " .. template .. " -P $(tmpdir)/test_create/test_xlang_" .. template)
-            os.exec("xmake -vD -y -P $(tmpdir)/test_create/test_xlang_" .. template)
+            local projectdir = path.join(os.tmpdir(), "test_create", "test_xlang_" .. template)
+            os.execv("xmake", {"create", "-l", "xlang", "-t", template, "-P", projectdir})
+            os.execv("xmake", {"-vD", "-y"}, {curdir = projectdir})
         end
     end
 end
