@@ -27,7 +27,6 @@ rule("xlang.build")
     on_config("config")
     on_prepare("header")
     on_link("link")
-    on_linkcmd("linkcmd")
     after_clean("clean")
 
 -- define rule: xlang

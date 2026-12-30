@@ -27,6 +27,7 @@ import("core.project.project")
 import("core.language.language")
 import("private.utils.batchcmds")
 import("private.utils.executable_path")
+import("private.tools.xlang.builder", {alias = "xlang_builder"})
 import("private.utils.target", {alias = "target_utils"})
 import("plugins.project.utils.target_cmds", {rootdir = os.programdir()})
 import("private.action.build.target", {alias = "target_buildutils"})
@@ -244,6 +245,12 @@ end
 
 -- add target source commands
 function _add_target_source_commands(jsonfile, target)
+
+    -- xlc compiles all xlang sources of the target from its root
+    if xlang_builder.is_xlang(target) and not target:is_object() then
+        local cmd = xlang_builder.command(target)
+        _make_arguments(jsonfile, table.join(cmd.program, cmd.argv), {sourcefile = cmd.argv[1], target = target})
+    end
     for _, sourcebatch in pairs(target:sourcebatches()) do
         local sourcekind = sourcebatch.sourcekind
         if sourcekind and _sourcebatch_is_built(sourcebatch) then

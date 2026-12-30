@@ -29,6 +29,7 @@ import("lib.detect.find_tool")
 import("private.utils.batchcmds")
 import("plugins.project.utils.target_cmds", {rootdir = os.programdir()})
 import("private.utils.target", {alias = "target_utils"})
+import("private.tools.xlang.builder", {alias = "xlang_builder"})
 
 -- tranlate path
 function _translate_path(filepath, outputdir)
@@ -559,6 +560,17 @@ function _add_build_target(makefile, target, targetflags, outputdir)
         makefile:write(" " .. objectfile)
     end
 
+    -- make dependence for the xlang sources, they have no object files
+    local xlang_command
+    if xlang_builder.is_xlang(target) and not target:is_object() then
+        xlang_command = xlang_builder.generator_command(target, outputdir)
+        for _, sourcefile in ipairs(xlang_command.files) do
+            if not table.contains(objectfiles, sourcefile) then
+                makefile:write(" " .. _get_relative_unix_path(sourcefile, outputdir))
+            end
+        end
+    end
+
     -- make dependence end
     makefile:print("")
 
@@ -595,6 +607,11 @@ function _add_build_target(makefile, target, targetflags, outputdir)
         end
     end
 
+    -- xlc compiles the xlang sources and links the target
+    if xlang_command then
+        command = xlang_command.command
+    end
+
     -- make body
     makefile:print("\t%s", _get_cmd_echo(string.format("linking.$(mode) %s", path.filename(targetfile))))
     makefile:print("\t%s", _get_cmd_mkdir(path.directory(targetfile)))
@@ -609,7 +626,7 @@ function _add_build_target(makefile, target, targetflags, outputdir)
     -- build source batches
     for _, sourcebatch in pairs(target:sourcebatches()) do
         local sourcekind = sourcebatch.sourcekind
-        if sourcekind then
+        if sourcekind and sourcebatch.objectfiles then
             -- compile source files to single object at once
             local sourceflags = targetflags[target:name() .. '_' .. sourcekind:upper()]
             _add_build_objects(makefile, target, sourcekind, sourcebatch, sourceflags, outputdir, precmds_label)

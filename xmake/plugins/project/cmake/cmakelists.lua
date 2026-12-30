@@ -1332,6 +1332,8 @@ function _add_target(cmakelists, target, outputdir)
     -- is phony target?
     if target:is_phony() then
         return _add_target_phony(cmakelists, target)
+    elseif target:rule("xlang.build") then
+        raise("target(%s): cmake has no xlang language, please use `xmake project -k ninja` or `xmake project -k make`!", target:name())
     elseif target:is_object() then
         _add_target_object(cmakelists, target, outputdir)
     elseif target:is_binary() then

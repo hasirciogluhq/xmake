@@ -29,6 +29,7 @@ import("utils.progress")
 import("private.action.require.impl.packagenv")
 import("private.action.require.impl.install_packages")
 import("private.action.utils", {alias = "action_utils"})
+import("private.tools.xlang.builder", {alias = "xlang_builder"})
 
 -- match source files
 function _match_sourcefiles(sourcefile, filepatterns)
@@ -168,6 +169,39 @@ function _collect_sourcefiles(targets, projectdir, filepatterns)
     return sourcefiles
 end
 
+-- format the xlang files with `xl fmt`
+--
+-- @return  true if all targets have only xlang files
+--
+function _format_xlang(targets, projectdir, filepatterns)
+    local sourcefiles = {}
+    local sourcefiles_set = hashset.new()
+    local xlang_only = #targets > 0
+    for _, target in ipairs(targets) do
+        if xlang_builder.is_xlang(target) then
+            -- the root is in the target, the other files of its directory are found by the imports
+            local rootdir = xlang_builder.load(target).rootdir
+            for _, sourcefile in ipairs(os.files(path.join(rootdir, "**.xl"))) do
+                _add_sourcefile(sourcefiles, sourcefiles_set, sourcefile, projectdir, path.absolute(config.builddir()), filepatterns)
+            end
+        end
+        for _, sourcebatch in pairs(target:sourcebatches()) do
+            xlang_only = xlang_only and sourcebatch.rulename == "xlang.build"
+        end
+    end
+    if #sourcefiles > 0 then
+        local xl = assert(find_tool("xl"), "xl not found!")
+        local argv = {"fmt"}
+        if option.get("dry-run") then
+            table.insert(argv, "--diff")
+        elseif option.get("error") then
+            table.insert(argv, "--check")
+        end
+        os.execv(xl.program, table.join(argv, sourcefiles), {curdir = projectdir})
+    end
+    return xlang_only
+end
+
 -- main
 function main()
 
@@ -177,6 +211,16 @@ function main()
 
     -- load configuration
     config.load()
+
+    -- format the xlang files first, they do not need clang-format
+    if not option.get("create") then
+        local targetnames, group_pattern = action_utils.get_targets_and_group()
+        local targets = action_utils.get_targets(targetnames, {group_pattern = group_pattern})
+        local filepatterns = option.get("files") and _get_file_patterns(option.get("files")) or nil
+        if _format_xlang(targets, project.directory(), filepatterns) then
+            return
+        end
+    end
 
     -- enter the environments of llvm
     local oldenvs = packagenv.enter("llvm")

@@ -642,3 +642,25 @@ function run_changed(target, cmd, dependfile, callback)
           changed = target:is_rebuilt() or not os.isfile(cmd.outputfile),
           dryrun = dryrun})
 end
+
+-- get the command for the project generators, they do not run the link script of the rule
+--
+-- @param outputdir     the directory of the generated file, the command runs there
+-- @return              {command = "...", files = {...}}
+--
+function generator_command(target, outputdir)
+    local cmd = command(target)
+    local files = table.join(cmd.inputs, cmd.files)
+    local conf = load(target)
+    for _, rootdir in ipairs(cmd.rootdirs) do
+        if rootdir ~= conf.std then
+            table.join2(files, os.files(path.join(rootdir, "**.xl")))
+        end
+    end
+    local curdir = path.relative(os.projectdir(), outputdir)
+    local line = os.args(table.join(cmd.program, cmd.argv))
+    if curdir ~= "." then
+        line = "cd " .. os.args(curdir) .. " && " .. line
+    end
+    return {command = line, files = table.unique(files)}
+end

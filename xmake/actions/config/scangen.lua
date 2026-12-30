@@ -46,6 +46,9 @@ function main()
         for _, sourcefile in ipairs(os.files("*" .. extension)) do
             if check_main and check_main(sourcefile) then
                 table.insert(sourcefiles_main, sourcefile)
+            elseif sourcekind == "xc" and path.filename(sourcefile) ~= "index.xl" then
+                -- a program imports the other xlang files, only the root of a library is a target of its own
+                vprint("%s is found by the imports", sourcefile)
             else
                 table.insert(sourcefiles, sourcefile)
             end

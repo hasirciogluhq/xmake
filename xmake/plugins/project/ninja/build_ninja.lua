@@ -30,6 +30,7 @@ import("lib.detect.find_toolname")
 import("core.tools.cl.parse_include")
 import("plugins.project.utils.target_cmds", {rootdir = os.programdir()})
 import("private.utils.target", {alias = "target_utils"})
+import("private.tools.xlang.builder", {alias = "xlang_builder"})
 
 -- this sourcebatch is built?
 function _sourcebatch_is_built(sourcebatch)
@@ -311,6 +312,11 @@ function _add_rules_for_linker(ninjafile)
             end
         end
     end
+
+    -- xlc compiles the xlang sources of a target and links it
+    ninjafile:print("rule xlang")
+    ninjafile:print(" command = %s", is_host("windows") and "cmd /c $COMMAND" or "$COMMAND")
+    ninjafile:print(" description = linking.%s $out", config.mode())
     ninjafile:print("")
 end
 
@@ -366,8 +372,13 @@ function _add_build_for_target(ninjafile, target, outputdir)
     ninjafile:print("build %s: phony %s", target:name(), targetfile)
 
     -- build target file
-    ninjafile:printf("build %s: %s", targetfile, target:linker():kind())
     local objectfiles = target:objectfiles()
+    local xlang_command
+    if xlang_builder.is_xlang(target) and not target:is_object() then
+        xlang_command = xlang_builder.generator_command(target, outputdir)
+        objectfiles = table.unique(table.join(objectfiles, xlang_command.files))
+    end
+    ninjafile:printf("build %s: %s", targetfile, xlang_command and "xlang" or target:linker():kind())
     for _, objectfile in ipairs(objectfiles) do
         ninjafile:write(" " .. _get_relative_unix_path(objectfile, outputdir))
     end
@@ -389,7 +400,11 @@ function _add_build_for_target(ninjafile, target, outputdir)
         end
     end
     ninjafile:print("")
-    ninjafile:print(" ARGS = %s", os.args(_translate_linkflags(target:linkflags(), outputdir)))
+    if xlang_command then
+        ninjafile:print(" COMMAND = %s", (xlang_command.command:gsub("%$", "$$$$")))
+    else
+        ninjafile:print(" ARGS = %s", os.args(_translate_linkflags(target:linkflags(), outputdir)))
+    end
     ninjafile:print("")
 
     -- build target objects
