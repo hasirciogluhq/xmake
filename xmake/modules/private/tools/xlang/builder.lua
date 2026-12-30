@@ -212,14 +212,19 @@ function _add_project(state, target, conf)
     end
 end
 
+-- is this module root there already? it must have the same directory then
+function _check_module(state, target, name, dir)
+    local known = state.modules[name]
+    if known and known ~= dir then
+        raise("target(%s): the xlang module %s has two directories!\n  %s\n  %s", target:name(), name, known, dir)
+    end
+    return known ~= nil
+end
+
 -- add a module root, `import "NAME"` resolves to DIR/index.xl
 function _add_module(state, target, name, dir, opt)
     dir = path.absolute(dir)
-    local known = state.modules[name]
-    if known then
-        if known ~= dir then
-            raise("target(%s): the xlang module %s has two directories!\n  %s\n  %s", target:name(), name, known, dir)
-        end
+    if _check_module(state, target, name, dir) then
         return
     end
     state.modules[name] = dir
@@ -254,6 +259,10 @@ function compargs(target)
     table.join2(state.args, compinst:compflags({target = target}))
     if conf.project then
         table.join2(state.args, conf.project.flags)
+    end
+    for _, root in ipairs(_module_roots(state.args)) do
+        _check_module(state, target, root.name, root.dir)
+        state.modules[root.name] = root.dir
     end
 
     -- the standard library
@@ -505,13 +514,13 @@ function command(target, opt)
     local kind = opt.kind or conf.kind
     local outputfile = opt.outputfile or target:targetfile()
     local state = compargs(target)
-    local link = opt.nolink and {inputs = {}, args = {}, envs = {}} or linkargs(target, table.join(table.values(state.modules), _module_dirs(state.args)))
+    local link = opt.nolink and {inputs = {}, args = {}, envs = {}} or linkargs(target, (table.values(state.modules)))
     if target:values("xlang.test") and not opt.nolink then
         table.insert(state.args, "--test")
     end
     local flags = table.join(state.args, link.args, opt.args)
     local _, argv = xlc_tool.buildargv({program = function () return conf.program end}, table.join(conf.rootfile, link.inputs), kind, outputfile, flags)
-    local rootdirs = table.join(conf.rootdir, table.values(state.modules), _module_dirs(argv))
+    local rootdirs = table.join(conf.rootdir, (table.values(state.modules)))
     table.sort(rootdirs)
     return {
         program = conf.program,
@@ -525,9 +534,9 @@ function command(target, opt)
     }
 end
 
--- get the module roots in the flags of the user, e.g. add_xcflags("-M shapes=src/shapes")
-function _module_dirs(argv)
-    local dirs = {}
+-- get the module roots in the flags, e.g. add_xcflags("-M shapes=src/shapes")
+function _module_roots(argv)
+    local roots = {}
     for idx, arg in ipairs(argv) do
         local value
         if arg == "-M" or arg == "--module-root" then
@@ -535,12 +544,14 @@ function _module_dirs(argv)
         else
             value = arg:match("^%-M(.+)$") or arg:match("^%-%-module%-root=(.+)$")
         end
-        local dir = value and value:match("^[^=]+=(.+)$")
-        if dir then
-            table.insert(dirs, dir)
+        if value then
+            local name, dir = value:match("^([^=]+)=(.+)$")
+            if name then
+                table.insert(roots, {name = name, dir = path.absolute(dir)})
+            end
         end
     end
-    return dirs
+    return roots
 end
 
 -- get the files that the arguments name, and the archives of the libraries
