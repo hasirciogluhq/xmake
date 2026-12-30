@@ -1,0 +1,8 @@
+from "std" import println
+from "message" import text
+
+@entry
+fn main() -> i32 {
+    println(text())
+    return 0
+}

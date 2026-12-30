@@ -1,0 +1,3 @@
+export fn squareArea(side: i32) -> i32 {
+    return side * side
+}

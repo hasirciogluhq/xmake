@@ -1,0 +1,6 @@
+global total: i32 = 0
+
+export(c) fn counter_add(value: i32) -> i32 {
+    total += value
+    return total
+}

@@ -1,0 +1,8 @@
+from "std" import println
+from "shapes" import area, areaUnit
+
+@entry
+fn main() -> i32 {
+    println("{} {}", area(4), areaUnit())
+    return 0
+}

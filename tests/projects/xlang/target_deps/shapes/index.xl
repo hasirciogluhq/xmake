@@ -1,0 +1,10 @@
+from "square" import squareArea
+from "text" import unit
+
+export fn area(side: i32) -> i32 {
+    return squareArea(side)
+}
+
+export fn areaUnit() -> str {
+    return unit()
+}

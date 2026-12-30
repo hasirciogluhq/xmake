@@ -1,0 +1,6 @@
+from "std" import String, format
+
+export(c) fn shapes_area(side: i32) -> i32 {
+    local text = format("{}", side * side)
+    return side * side + text.length() as i32
+}

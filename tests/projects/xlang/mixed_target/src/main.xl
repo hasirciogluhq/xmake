@@ -1,0 +1,15 @@
+from "std" import println
+
+declare fn native_sum(count: i32) -> i32
+declare fn native_catch(value: i32) -> i32
+declare fn plain_negate(value: i32) -> i32
+
+export(c) fn square(value: i32) -> i32 {
+    return value * value
+}
+
+@entry
+fn main() -> i32 {
+    println("{} {} {}", native_sum(4), native_catch(7), plain_negate(5))
+    return 0
+}

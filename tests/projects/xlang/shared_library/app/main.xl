@@ -1,0 +1,10 @@
+from "std" import println
+
+declare fn counter_add(value: i32) -> i32
+
+@entry
+fn main() -> i32 {
+    counter_add(2)
+    println("total {}", counter_add(3))
+    return 0
+}
