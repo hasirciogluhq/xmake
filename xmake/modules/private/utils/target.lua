@@ -157,9 +157,14 @@ end
 -- xlc has its own linker and builds for each of its targets on every host
 --
 function _is_xlang_toolchain(target, toolchain_inst)
-    if toolchain_inst:name() == "xlang" then
-        local sourcekinds = target:sourcekinds()
-        return #sourcekinds == 1 and sourcekinds[1] == "xc"
+    -- @note we cannot get the source batches here, the rules of packages are not loaded yet
+    if toolchain_inst:name() == "xlang" and target:rule("xlang.build") then
+        for _, rulename in ipairs({"c.build", "c++.build", "objc.build", "objc++.build", "asm.build"}) do
+            if target:rule(rulename) then
+                return false
+            end
+        end
+        return true
     end
 end
 
