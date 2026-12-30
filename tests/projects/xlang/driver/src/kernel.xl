@@ -1,0 +1,24 @@
+// What hello.xl needs from ntoskrnl.exe.
+
+export type Status = i32
+export const STATUS_SUCCESS: Status = 0
+
+@repr(c) export struct UnicodeString {
+    length: u16
+    maximumLength: u16
+    buffer: *u16
+}
+
+/// DRIVER_OBJECT: https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/wdm/ns-wdm-_driver_object
+@repr(c) export struct DriverObject {
+    head: [u64; 13]
+    unload: fn(c)(*DriverObject)
+    majorFunctions: [u64; 28]
+}
+
+@library("ntoskrnl.exe") declare fn DbgPrintEx(component: u32, level: u32, format: *u8, length: u64, text: *u8) -> u32
+
+/// Prints `text` and a line end to the kernel debugger.
+export fn log(text: str) {
+    DbgPrintEx(77, 0, "%.*s\n\0".ptr, text.len, text.ptr)
+}
